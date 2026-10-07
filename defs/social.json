@@ -395,8 +395,12 @@
         {"var": "code", "op": "$.node.code"},
         {"var": "out:url", "op": "=https://www.instagram.com/p/$code/"},
         {"var": "out:publishedAt", "op": "$.node.taken_at", "mod": ["int", "*1000", "date"]},
-        {"var": "out:video:full", "op": "$.node.video_versions[0].url"},
+        {"var": "out:video:full", "op": ["$.node.video_versions[0].url", "$.node.carousel_media[0].video_versions[0].url"]},
         {"var": "out:graphic:full", "op": "$.node.image_versions2.candidates[0].url", "mod": ["url"]},
+        {"op": "$.node.carousel_media[1:]", "var": "out:embeds", "acceptJson": [
+          {"var": "out:video:full", "op": "$.video_versions[0].url"},
+          {"var": "out:graphic:full", "op": "$.image_versions2.candidates[0].url", "mod": ["url"]}
+        ]},
         {"var": "out:text", "op": ["$.node.caption.text", "$.node.accessibility_caption"], "mod": ["str"]}
       ]}
     ]

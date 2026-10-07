@@ -108,6 +108,31 @@ test('scrape: Instagram timeline query becomes posts with the profile as the fol
   t.true(out.posts[0].video.full.startsWith('https://'))
 })
 
+test('scrape: Instagram carousel posts carry every slide, not just the cover image', async t => {
+  let scraper = social()
+  let tasks = { queue: [], vars: { url: 'https://www.instagram.com/iamfieldnotes', username: 'iamfieldnotes' } }
+  let body = JSON.parse(fs.readFileSync('test/instagram-carousel.json'))
+  let res = jsonResponse('https://www.instagram.com/graphql/query', body)
+  let out = (await scraper.scrape(tasks, { id: 'instagram.com:user' }, res)).out
+
+  t.is(out.posts.length, 2)
+  let carousel = out.posts[0], single = out.posts[1]
+  t.is(carousel.url, 'https://www.instagram.com/p/DeK7cOzk8A2/')
+  t.is(carousel.text, 'Anyone T9 anymore?')
+  // The cover image is the post's own graphic; the other 13 slides are embeds.
+  t.true(carousel.graphic.full.startsWith('https://scontent-'))
+  t.falsy(carousel.video?.full)
+  t.is(carousel.embeds.length, 13)
+  let urls = [carousel.graphic.full, ...carousel.embeds.map(e => e.graphic.full)]
+  t.is(new Set(urls).size, 14)
+  t.true(carousel.embeds.every(e => !e.video?.full && !e.text))
+
+  // A plain video post is unchanged and gets no embeds.
+  t.is(single.url, 'https://www.instagram.com/p/DeDPAyET1lW/')
+  t.true(single.video.full.startsWith('https://'))
+  t.is((single.embeds || []).length, 0)
+})
+
 //
 // scrape() - full JSON pipeline: jsonpath extraction, nested rule recursion,
 // and the assign transforms (html-to-text, url, date). The `url` transform is
