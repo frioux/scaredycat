@@ -215,7 +215,7 @@ function varr(vars, x) {
 }
 
 function varx(str, vars) {
-  return typeof(str) === 'string' ? str.replace(/\${(.+)}/g, x => {
+  return typeof(str) === 'string' ? str.replace(/\${([^}]+)}/g, x => {
     let k = x.slice(2, -1)
     let v = `${varx(k, vars)}`
     return varr(vars, v)
@@ -270,6 +270,8 @@ F.prototype.assign = function (options, additions, vars, mods, plainValue) {
           val = resolveUrl(vars['url'], val)
         } else if (trans === 'decode-uri') {
           val = decodeURI(val)
+        } else if (trans === 'encode') {
+          val = encodeURIComponent(val)
         } else if (trans === 'encode-uri') {
           val = encodeURI(val)
         } else if (trans === 'html-to-text') {
@@ -286,8 +288,16 @@ F.prototype.assign = function (options, additions, vars, mods, plainValue) {
           val = val.toString().slice(Number(m[0]), m[1] && (Number(m[1]) + 1))
         } else if (trans.startsWith('s/')) {
           let m = trans.slice(2).split(/(?<!\\)\//, 3)
-          val = val.toString().replace(new RegExp(m[0], m[2] || ''), (m[1] || '').replace(/\\\//g, "/"))
-          val = varx(val, vars)
+          //
+          // Variables are expanded in the replacement only (after its $1
+          // groups are filled in, so that `$tco:$1` works) - never in the
+          // rest of the text, where a "$20" belongs to the author.
+          //
+          let tpl = (m[1] || '').replace(/\\\//g, "/")
+          val = val.toString().replace(new RegExp(m[0], m[2] || ''), (...args) => {
+            let groups = args.slice(0, args.findIndex(x => typeof(x) === 'number'))
+            return varx(tpl.replace(/\$(\d)/g, (_, n) => groups[n] ?? ''), vars)
+          })
         } else if (trans === 'lowercase') {
           val = val.toString().toLowerCase()
         } else if (trans === 'uppercase') {
@@ -367,9 +377,10 @@ F.prototype.scanScript = async function (vars, script, node, pathFn) {
           val = pathFn(op, asText)
         }
         if (cmd.match) {
-          if (val.match && (match = val.match(new RegExp(cmd.match))) !== null) {
+          if (val && val.match && (match = val.match(new RegExp(cmd.match))) !== null) {
             val = match[1] || val
           } else {
+            val = null
             continue
           }
         }
@@ -410,7 +421,8 @@ F.prototype.scanScript = async function (vars, script, node, pathFn) {
       if (val instanceof Array) {
         if (val.length > 0)
           break
-      } else if (val && Object.entries(val).length > 0) {
+      } else if (val && (typeof(val) !== 'object' || val instanceof Date ||
+          Object.entries(val).length > 0)) {
         break
       }
     }
@@ -553,7 +565,7 @@ F.prototype.scrapeRule = async function (tasks, res, site) {
       tasks.vars.doc = {list: tasks.vars.doc}
     }
     mime = 'application/json'
-  } else if (/^\s*</m.test(body)) {
+  } else if (/^\s*</.test(body)) {
     // The [\s\S] matches ANY char - while the dot (,) doesn't match newlines
     if (/^\s*<\?xml\s+[\s\S]+<(rss|atom)/i.test(body)) {
       mime = 'text/xml'

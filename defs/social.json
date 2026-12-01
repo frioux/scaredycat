@@ -360,7 +360,7 @@
         {"var": "obj", "op": ".//a/@href"},
         {"var": "story", "op": "=$obj", "match": "story_fbid%22%3A%5B([0-9]+)"},
         {"var": "page", "op": "=$obj", "match": "page_id%22%3A([0-9]+)"},
-        {"var": "out:url", "op": "=https://${subdomain}.facebook.com/story.php?story_fbid=$story&id=$page"},
+        {"var": "out:url", "op": "=https://www.facebook.com/story.php?story_fbid=$story&id=$page"},
         {"var": "out:author", "op": ".//h3//strong[1]/a/text()"},
         {"var": "out:html", "op": [".//div/span", "."]},
         {"var": "out:publishedAt", "op": "=$obj", "match": "publish_time%22%3A([0-9]+)%2C",
@@ -600,7 +600,7 @@
         {"var": "out:title",         "op": ["$.title", "$.summary", "$.date"], "mod": ["str"]},
         {"var": "out:author",        "op": "=$author"},
         {"var": "embed",             "op": "$.embed_url"},
-        {"op": "$..content.*", "var": "*", "acceptJson": [
+        {"op": ["$.content.*", "$.trail.*.content.*"], "var": "*", "acceptJson": [
           {"var": "text",            "op": "$.text", "mod": ["text-to-html"]},
           {"var": "image",           "op": "$.media[0].url", "mod": ["s/(.*)/<img src=\"$1\">/"]},
           {"var": "out:html",        "op": "=${out:html}<p>$text$image</p>"}

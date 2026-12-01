@@ -205,3 +205,69 @@ test('scrape: assign transforms (url, int, slug) applied to values', async t => 
   t.is(out.count, 42)                          // coerced to Number
   t.is(out.slugged, '#hello%20world')          // slug encodes the value
 })
+
+//
+// Regression tests for the rule engine.
+//
+test('scrape: Tumblr posts and avatar sizes', async t => {
+  let scraper = social()
+  let tasks = scraper.detect('https://staff.tumblr.com')
+  let req = scraper.nextRequest(tasks)
+  let res = jsonResponse(req.url, {response: {
+    blog: {title: 'Staff', name: 'staff', url: 'https://staff.tumblr.com/',
+      avatar: [{width: 64, height: 64, url: 'https://a.example/64.png'},
+        {width: 128, height: 128, url: 'https://a.example/128.png'}]},
+    posts: [
+      {id_string: '1', blog_name: 'staff', summary: 'Own post', timestamp: 1600000000,
+        content: [{type: 'text', text: 'hello'}, {type: 'text', text: 'world'}]},
+      {id_string: '2', blog_name: 'staff', summary: 'Reblog', timestamp: 1600000100,
+        content: [], trail: [{post: {id: '9'}, blog: {name: 'other'},
+          content: [{type: 'text', text: 'from the trail'}]}]}
+    ]}})
+  let out = (await scraper.scrape(tasks, req, res)).out
+
+  // `${width}x${height}` is two variables, not one greedy match.
+  t.deepEqual(out.photos, {'64x64': 'https://a.example/64.png'})
+  t.is(out.posts.length, 2)
+  t.is(out.posts[0].html, '<p>hello</p><p>world</p>')
+  // A reblog's content lives in its trail.
+  t.is(out.posts[1].html, '<p>from the trail</p>')
+  t.is(out.posts[1].url, 'https://other.tumblr.com/post/9')
+})
+
+test('scrape: a failed `match` leaves the variable unset', async t => {
+  let scraper = new F({
+    widget: {
+      acceptJson: [
+        { var: 'out:missing', op: '$.nothing', match: 'v=(\\d+)' },
+        { var: 'out:unmatched', op: '$.u', match: 'v=(\\d+)' },
+        { var: 'out:matched', op: '$.v', match: 'v=(\\d+)' }
+      ]
+    }
+  }, null, null)
+  let tasks = { queue: [], vars: { url: 'https://host.example/' } }
+  let res = jsonResponse('https://host.example/x.json',
+    { u: 'https://y.example/?q=1', v: 'https://y.example/?v=42' })
+  let out = (await scraper.scrape(tasks, { id: 'widget' }, res)).out
+  t.deepEqual(out, { matched: '42' })
+})
+
+test('scrape: op chains stop at a number; s/// leaves "$" in the text alone', async t => {
+  let scraper = new F({
+    widget: {
+      acceptJson: [
+        { var: 'out:n', op: ['$.a', '$.b'] },
+        { var: 'tags:cats', op: '=CAT' },
+        { var: 'out:text', op: '$.text', mod: ['s/#(\\w+)/[$tags:$1]/g'] },
+        { var: 'out:enc', op: '$.uri', mod: ['encode'] }
+      ]
+    }
+  }, null, null)
+  let tasks = { queue: [], vars: { url: 'https://host.example/' } }
+  let res = jsonResponse('https://host.example/x.json',
+    { a: 5, b: 7, text: 'costs $20 and $HOME #cats', uri: 'https://x.example/t?a=b&c=d' })
+  let out = (await scraper.scrape(tasks, { id: 'widget' }, res)).out
+  t.is(out.n, 5)
+  t.is(out.text, 'costs $20 and $HOME [CAT]')
+  t.is(out.enc, 'https%3A%2F%2Fx.example%2Ft%3Fa%3Db%26c%3Dd')
+})
