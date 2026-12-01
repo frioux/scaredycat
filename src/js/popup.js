@@ -54,7 +54,7 @@ chrome.tabs.query({active: true, currentWindow: true}, tabs => {
           let radios = document.getElementsByTagName('input')
           for (let j = 0; j < radios.length; j++) {
             if (radios[j].checked) {
-              e.target.href = appURL + "#!/add?url=" + radios[j].value
+              e.target.href = appURL + "#!/add?url=" + encodeURIComponent(radios[j].value)
             }
           }
         }

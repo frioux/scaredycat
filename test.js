@@ -23,7 +23,7 @@ const PART_SIZE = 6400
 function save(k, v) {
   let len = JSON.stringify(v).length
   if (len > PART_SIZE)
-    throw new ArgumentError('too big!')
+    throw new Error('QUOTA_BYTES_PER_ITEM quota exceeded.')
   return len
 }
 
@@ -87,6 +87,18 @@ test('separation on deletions', async t => {
       len += Object.keys(v).length
     })
   t.is(61, len)
+})
+
+test('separation gives up on errors that moving an item cannot fix', async t => {
+  let sync = frago.merge(syncParts, 'follows')
+  await t.throwsAsync(frago.separate(sync, 'follows', null,
+    () => { throw new Error('MAX_WRITE_OPERATIONS_PER_MINUTE quota exceeded.') }),
+    {message: /MAX_WRITE_OPERATIONS/})
+
+  // One item that is too big by itself has nowhere to go.
+  let big = {follows: {a: {url: 'x'.repeat(PART_SIZE)}}, index: {}}
+  await t.throwsAsync(frago.separate(big, 'follows', null, save),
+    {message: /QUOTA_BYTES_PER_ITEM/})
 })
 
 //

@@ -124,7 +124,16 @@ module.exports = {
         try {
 					await save(k, synced[k])
         } catch (e) {
-          let id = Object.keys(synced[k]).pop()
+          //
+          // Only a part that is too big is helped by moving an item along.
+          // Anything else (the write rate limit, the total quota) would fail
+          // again for ever, as would a single item that is too big by itself.
+          //
+          let keys = Object.keys(synced[k])
+          if (keys.length <= 1 ||
+              !String((e && e.message) || e).includes('QUOTA_BYTES_PER_ITEM'))
+            throw e
+          let id = keys.pop()
 					let maxk = `${subkey}/${i + 1}`
           delete synced[k][id]
           if (i === maxIndex) {

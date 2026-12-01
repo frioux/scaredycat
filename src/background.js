@@ -88,7 +88,11 @@ async function initRules() {
   })
 }
 
+const rulesReady = initRules().catch(() => {})
+
 async function addHeaderRule(url, headers) {
+  // A freshly woken worker must first learn which rule IDs are taken.
+  await rulesReady
   let id = nextRuleId++
   if (nextRuleId > 100000)
     nextRuleId = 2
@@ -124,7 +128,7 @@ const calls = {
   'tabs.query': info => chrome.tabs.query(info),
   'tabs.create': opts => chrome.tabs.create(opts),
   'tabs.reload': tabId => chrome.tabs.reload(tabId),
-  'tabs.sendMessage': (tabId, msg) => chrome.tabs.sendMessage(tabId, msg),
+  'tabs.sendMessage': (tabId, msg, opts) => chrome.tabs.sendMessage(tabId, msg, opts),
   'action.setIcon': details => chrome.action.setIcon(details),
   'action.setTitle': details => chrome.action.setTitle(details),
   'action.setPopup': details => chrome.action.setPopup(details),
@@ -203,5 +207,4 @@ chrome.alarms.onAlarm.addListener(alarm => {
     ensureOffscreen()
 })
 
-initRules()
 ensureOffscreen()

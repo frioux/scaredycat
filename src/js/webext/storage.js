@@ -104,8 +104,13 @@ class WebextStorage {
     let tasks = this.scraper.detect(url)
     let id = tasks.queue.shift()
     let site = this.scraper.options[id]
+    //
+    // Ask the page itself (frame 0). The content script runs in every
+    // frame, and an ad or embed would otherwise answer first.
+    //
     return this.proxy('tabs.sendMessage', tabId,
-      {req: this.encode({url, tasks, site}), options: this.socialJson}).
+      {req: this.encode({url, tasks, site}), options: this.socialJson},
+      {frameId: 0}).
       then(resp => {
         let obj = this.decode(resp)
         obj.site = id
@@ -136,17 +141,13 @@ class WebextStorage {
   }
 
   async readFile(path, raw) {
-    return new Promise((resolve, reject) => {
-      this.proxy('storage.local.get', path).then(items => {
-          let obj = items[path]
-          if (typeof(obj) === 'string' && !raw)
-            obj = this.decode(obj)
-          if (!obj)
-            reject()
-          else
-            resolve(obj)
-        })
-    })
+    let items = await this.proxy('storage.local.get', path)
+    let obj = items[path]
+    if (typeof(obj) === 'string' && !raw)
+      obj = this.decode(obj)
+    if (!obj)
+      throw new Error(`${path} not found`)
+    return obj
   }
 
   async writeFile(path, data, raw) {
@@ -174,10 +175,7 @@ class WebextStorage {
   // being indexed.
   //
   async readSynced(subkey) {
-    return new Promise((resolve, reject) => {
-      this.proxy('storage.sync.get', null).then(items =>
-        resolve(this.mergeSynced(items, subkey)))
-    })
+    return this.mergeSynced(await this.proxy('storage.sync.get', null), subkey)
   }
 
   //
@@ -247,7 +245,7 @@ class WebextStorage {
   command(action, data) {
     if (data)
       data = this.encode(data)
-    browser.runtime.sendMessage({action, data})
+    browser.runtime.sendMessage({action, data}).catch(() => {})
   }
 
   sendUpdate(data, tabs) {
