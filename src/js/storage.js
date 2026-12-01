@@ -235,7 +235,7 @@ module.exports = {
     // fragment has no such restriction.
     //
     let docf = doc.createDocumentFragment()
-    let cn = doc.childNodes[0].firstChild
+    let cn = doc.documentElement.firstChild
     while (cn) {
       let sib = cn.nextSibling
       docf.appendChild(cn)
@@ -329,6 +329,12 @@ module.exports = {
     let {feed, err} = await this.scrapeFeed(meta.feed)
     if (err != null && (flags & FETCH_SILENT) == 0)
       throw err
+    //
+    // A silent fetch of a feed that can't be reached still goes ahead, with
+    // nothing new in it, so the follow is kept and gets polled again later.
+    //
+    if (!feed)
+      feed = {}
 
     if (typeof(meta.details) === 'undefined') {
       flags |= FETCH_FORCE
@@ -353,7 +359,7 @@ module.exports = {
       if (feed.posts.length > 1) {
         let oldestDate = new Date(), urls = {}
         let firstTitle = feed.posts[0].title
-        let ident = feed.posts.filter(item => {
+        ident = feed.posts.filter(item => {
           let at = item.updatedAt || item.publishedAt
           if (at && oldestDate > at)
             oldestDate = at
@@ -546,7 +552,7 @@ module.exports = {
       arr.splice(len + 1)
     }
     follow.activity = arr
-    this.writeFile(`/feeds/${follow.id}.json`, meta)
+    await this.writeFile(`/feeds/${follow.id}.json`, meta)
 
     return feed
   },
@@ -645,10 +651,16 @@ module.exports = {
 
       let ids = Object.keys(inc.follows)
       this.noteUpdate(ids, false)
-      for (let id of ids) {
+      for (let key of ids) {
+        let id = key
         try {
           let incoming = inc.follows[id], current = this.findFeed(id, incoming.url), notify = false
           if (incoming.deleted) {
+            //
+            // Keep the tombstone, or the next write of this part of the sync
+            // would drop it and another browser would bring the follow back.
+            //
+            this.follows[id] = incoming
             if (current) {
               delete this.all[id]
               this.update({op: 'remove', path: `/all/${id}`})
@@ -696,7 +708,7 @@ module.exports = {
             }
           }
         } finally {
-          this.noteUpdate([id], true)
+          this.noteUpdate(id === key ? [id] : [key, id], true)
         }
       }
     }
@@ -759,6 +771,7 @@ module.exports = {
   importList(doc, list, parents, importance, follows) {
     for (let i = 0; i < list.length; i++) {
       let node = list[i], tags = parents.concat(), match = null
+      let nodeImportance = importance
       let url = node.attributes.xmlUrl || node.attributes.htmlUrl
       let title = node.attributes.title || node.attributes.text
       if (url)
@@ -770,20 +783,20 @@ module.exports = {
       }
       tags = tags.filter(tag => {
         if ((match = tag.match(/^importance\/(\d+)$/)) !== null) {
-          importance = Number(match[1])
+          nodeImportance = Number(match[1])
           return false
         }
         return true
       })
 
       let children = this.xpath(doc, node, './outline')
-      this.importList(doc, children, tags, importance, follows)
+      this.importList(doc, children, tags, nodeImportance, follows)
 
       if (url) {
         if (tags.length == 0)
           tags = null
         follows[urlToID(urlToNormal(url, true))] =
-          {url, tags, importance,
+          {url, tags, importance: nodeImportance,
             title: title && title.value,
             editedAt: node.attributes.created ? new Date(node.attributes.created.value) : new Date()}
       }
@@ -821,7 +834,7 @@ module.exports = {
       mimeType = 'text/html'
       let follows = {}, allTags = {}
       Object.values(this.all).
-        sort((a, b) => followTitle(a) > followTitle(b)).
+        sort((a, b) => followTitle(a).localeCompare(followTitle(b))).
         map(follow => {
           (follow.tags || [house]).forEach(k => {
             let fk = `${k}/${follow.importance}`
@@ -903,7 +916,7 @@ module.exports = {
     }
 
     if (!savedId) {
-      if (this.findFeed(follow))
+      if (this.findFeed(follow.id, follow.feed))
         throw new ConflictError(`${follow.feed} is already a subscription of yours.`)
     }
 
@@ -911,14 +924,17 @@ module.exports = {
   },
 
   async loadPosts(id, sender) {
-    let meta = await this.readFile(`/feeds/${id}.json`)
-    if (typeof(meta.details) === 'undefined') {
+    let path = `/feeds/${id}.json`
+    let meta = await this.readFile(path).catch(() => null)
+    if (!meta || typeof(meta.details) === 'undefined') {
       let follow = this.all[id]
       if (follow) {
-        meta = await this.pollfetch(follow)
+        await this.pollfetch(follow)
+        meta = await this.readFile(path).catch(() => meta)
       }
     }
-    this.update({op: 'load', id, meta}, sender)
+    if (meta)
+      this.update({op: 'load', id, meta}, sender)
   },
 
   findFeed(findId, findUrl) {
@@ -994,11 +1010,13 @@ module.exports = {
   // Write the master list (and the sync list, possibly) to disk.
   //
   async write(opts) {
-    this.writeFile('/follows.json', this.all).then(() => {
-      if (opts.update) {
-        this.writeSynced(this.toObject(), 'follows', opts.follows)
-      }
-    })
+    try {
+      await this.writeFile('/follows.json', this.all)
+      if (opts.update)
+        await this.writeSynced(this.toObject(), 'follows', opts.follows)
+    } catch (e) {
+      this.error(`Saving follows failed: ${e && (e.message || e)}`)
+    }
   },
 
   //
