@@ -92,7 +92,7 @@ const WidenImages = (el) => {
   })
   el.querySelectorAll('video').forEach(vid => {
     let widen = () => { if (vid.videoWidth > 350) vid.classList.add('wide') }
-    if (vid.videoWidth == 0) vid.addEventListener('load', widen)
+    if (vid.videoWidth == 0) vid.addEventListener('loadedmetadata', widen)
     else widen()
   })
 }
@@ -148,7 +148,11 @@ const FollowForm = ({ follow, isNew }) => {
     <div>
       <label for="tags" class="optional">Tag(s) &mdash; separate with spaces</label>
       <input type="text" id="tags" value={follow.tags ? follow.tags.join(' ') : ''}
-        oninput={e => e.target.value ? (follow.tags = e.target.value.trim().split(/\s+/)) : (delete follow.tags)} />
+        oninput={e => {
+          let tags = e.target.value.trim().split(/\s+/).filter(Boolean)
+          if (tags.length > 0) follow.tags = tags
+          else delete follow.tags
+        }} />
       <span class="emoji-wrap" ref={emojiAnchor}>
         <a href="#" class="emoji" onclick={e => {
           e.preventDefault()
@@ -506,7 +510,7 @@ const ListFollow = ({ match }) => {
                     slice(0, follow.limit || 10).map(f => {
                       return <li class={timeDarkness(f[sortPosts], now)}>
                         {f.author && f.author !== follow.author && <span class="author">{f.author}</span>}
-                        {f.url.startsWith('id:') ? <span class="txt">{TitleTrunc(f.title)}</span> : <a href={safeHref(f.url)}>{TitleTrunc(f.title)}</a>}
+                        {f.url.startsWith('id:') ? <span class="txt">{TitleTrunc(f.title)}</span> : <a href={safeHref(f.url)} target={follows.settings['mode-tab'] || undefined}>{TitleTrunc(f.title)}</a>}
                         {!f.index && <span class="ago">{timeAgo(f[sortPosts], now)}</span>}
                       </li>
                   })}
@@ -537,8 +541,8 @@ const ListFollow = ({ match }) => {
         let detail = focus.details[post.id]
         if (detail) {
           return <div id={`post-${post.id}`} class="post">
-            {detail.title && <h4><a href={detail.url} target="_blank">{detail.title}</a>
-              <nobr><a class="ext" href={detail.url} target="_blank">
+            {detail.title && <h4><a href={safeHref(detail.url)} target="_blank">{detail.title}</a>
+              <nobr><a class="ext" href={safeHref(detail.url)} target="_blank">
                 <img src={new URL('../images/link.svg', import.meta.url)} width="16" target="_blank" />
               </a></nobr>
               </h4>}

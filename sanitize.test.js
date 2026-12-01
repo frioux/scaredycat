@@ -112,3 +112,18 @@ test('strips a data: img src', t => {
 test('still keeps a mailto: link (allowed scheme, no //)', t => {
   t.regex(clean('<a href="mailto:hi@example.com">mail</a>'), /href="mailto:hi@example\.com"/)
 })
+
+//
+// URLs are resolved against the feed, since the page showing them is the
+// extension's own.
+//
+test('a protocol-relative img src and link are resolved against the base URL', t => {
+  t.is(clean('<img src="//cdn.example.com/a.png">'), '<img src="https://cdn.example.com/a.png">')
+  t.true(clean('<a href="//example.com/x">x</a>').includes('href="https://example.com/x"'))
+})
+
+test('keeps a relative link with a URL in its query, and an upper-case scheme', t => {
+  t.true(clean('<a href="/redirect?u=http://x.example/">x</a>').
+    includes('href="https://blog.example.com/redirect?u=http://x.example/"'))
+  t.true(clean('<a href="HTTPS://X.example/">x</a>').includes('href="https://x.example/"'))
+})

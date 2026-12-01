@@ -80,6 +80,20 @@ function safeHref(url) {
 }
 
 //
+// Resolve a URL from feed HTML against the feed's own address (the page it
+// is shown on is the extension's, so relative and //host URLs would
+// otherwise point there). Returns null unless the result has a safe protocol.
+//
+function resolveSafe(val, base, protocols) {
+  try {
+    let resolved = new URL(val, base)
+    return protocols.includes(resolved.protocol) ? resolved.toString() : null
+  } catch {
+    return null
+  }
+}
+
+//
 // Sanitize some attributes where a range of options is allowed
 // TODO: Scan 'style' attributes for acceptable CSS.
 //
@@ -115,17 +129,9 @@ function sanitizeAttr(ele, name, type, attr, url) {
         //
         // Allow HTTPS and Hypercore network URLs
         //
-        m = a.value.match(/^((https?|hyper):)?\/\/|(\w+:\/\/)/)
-        if (m) {
-          if (m[3]) {
-            return false
-          }
-        } else {
-          let resolved = new URL(val, url)
-          if (!SAFE_SRC_PROTOCOLS.includes(resolved.protocol)) {
-            return false
-          }
-          val = resolved.toString()
+        val = resolveSafe(val, url, SAFE_SRC_PROTOCOLS)
+        if (!val) {
+          return false
         }
       break
       case ATTR_HREF:
@@ -133,21 +139,11 @@ function sanitizeAttr(ele, name, type, attr, url) {
         // Allow a few different link URL types
         // TODO: Allow fragment links and rewrite the IDs to make them work.
         //
-        m = a.value.match(/^((https?|ftp|mailto|hyper):)?\/\/|(\w+:\/\/)/)
-        if (m) {
-          if (!m[3]) {
-            attr.target = '_blank'
-          } else {
-            return false
-          }
-        } else {
-          let resolved = new URL(val, url)
-          if (!SAFE_HREF_PROTOCOLS.includes(resolved.protocol)) {
-            return false
-          }
-          attr.target = '_blank'
-          val = resolved.toString()
+        val = resolveSafe(val, url, SAFE_HREF_PROTOCOLS)
+        if (!val) {
+          return false
         }
+        attr.target = '_blank'
       break
     }
 
