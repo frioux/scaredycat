@@ -196,6 +196,24 @@ buildTest('no built JS file contains Chrome-illegal code units', t => {
 })
 
 //
+// Parcel puts the bundle that registers shared modules in a (deferred)
+// module script in the <head>. An `async` entry script can run before it -
+// reliably so once the scripts are cached - and then dies with "Cannot find
+// module", leaving a blank page. Entry scripts must stay in document order.
+//
+test('no source HTML page loads its script with async', t => {
+  const src = path.join(__dirname, 'src')
+  const htmlFiles = fs.readdirSync(src).filter(f => f.endsWith('.html'))
+  t.true(htmlFiles.length > 0, 'sanity: found source HTML pages')
+  for (const rel of htmlFiles) {
+    const html = fs.readFileSync(path.join(src, rel), 'utf8')
+    for (const tag of html.match(/<script\b[^>]*>/gi) || []) {
+      t.notRegex(tag, /\basync\b/i, `${rel} has an async script that can outrun its runtime: ${tag}`)
+    }
+  }
+})
+
+//
 // The Firefox manifest derivation (scripts/make-firefox-webext.js). Chrome
 // warns at load time about Firefox-only manifest keys, so build/webext stays
 // pure Chrome and the lint target gets this rewritten copy.
