@@ -748,24 +748,35 @@ module.exports = {
   //
   // Import from an OPML file
   //
-  async importFrom(data) {
-    if (data.format == 'opml') {
-      //
-      // Import follows from the OPML - everything that's missing.
-      //
-      let follows = {}
-      let doc = this.dom(data.contents, 'text/xml')
-      let list = this.xpath(doc, doc, '//body/outline')
-      this.importList(doc, list, [], 0, follows)
-      if (Object.keys(follows).length > 0) {
-        this.sync({follows}, SYNC_EXTERNAL)
+  async importFrom(data, sender) {
+    let inc
+    try {
+      if (data.format == 'opml') {
+        //
+        // Import follows from the OPML - everything that's missing.
+        //
+        let follows = {}
+        let doc = this.dom(data.contents, 'text/xml')
+        let list = this.xpath(doc, doc, '//body/outline')
+        this.importList(doc, list, [], 0, follows)
+        if (Object.keys(follows).length === 0)
+          throw new Error('No follows were found in that OPML file.')
+        inc = {follows}
+      } else {
+        //
+        // Import all settings from a JSON file.
+        //
+        inc = this.decode(data.contents)
       }
-    } else {
-      //
-      // Import all settings from a JSON file.
-      //
-      this.sync(this.decode(data.contents), SYNC_EXTERNAL)
+    } catch (e) {
+      this.update({op: 'error', message: `The import failed: ${e && (e.message || e)}`}, sender)
+      return
     }
+    //
+    // The file is readable - the page can move on while the follows load.
+    //
+    this.update({op: 'imported'}, sender)
+    await this.sync(inc, SYNC_EXTERNAL)
   },
 
   importList(doc, list, parents, importance, follows) {

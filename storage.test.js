@@ -16,6 +16,7 @@ function make(feeds = {}) {
     files, updates: [], synced: [], errors: [],
     update(data) { this.updates.push(data) },
     log() {},
+    decode: JSON.parse,
     error(msg) { this.errors.push(msg) },
     async localSet() {},
     async readFile(path) {
@@ -159,4 +160,26 @@ test('choosing a theme sets it, and choosing it again clears it', async t => {
   t.is(s.settings['mode-theme'], 'light')
   await s.changeSetting({name: 'mode-theme', value: 'light'})
   t.is(s.settings['mode-theme'], null)
+})
+
+test('an import file that is not valid reports an error', async t => {
+  let s = make()
+  await s.importFrom({format: 'json', contents: '<opml></opml>'}, 1)
+  t.is(s.updates.at(-1).op, 'error')
+  t.regex(s.updates.at(-1).message, /import failed/)
+
+  // An OPML file with no outlines is not silently ignored either.
+  s.dom = str => parseHTML(str).document
+  s.xpath = () => []
+  s.updates = []
+  await s.importFrom({format: 'opml', contents: '<opml><body></body></opml>'}, 1)
+  t.is(s.updates.at(-1).op, 'error')
+  t.deepEqual(s.all, {})
+})
+
+test('a readable import file is acknowledged and applied', async t => {
+  let s = make()
+  await s.importFrom({format: 'json', contents: '{"settings": {"mode-theme": "dark"}}'}, 1)
+  t.is(s.updates.find(u => u.op === 'imported').op, 'imported')
+  t.is(s.settings['mode-theme'], 'dark')
 })

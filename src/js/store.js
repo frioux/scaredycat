@@ -48,6 +48,13 @@ function update(patch) {
       } } })
     return
   }
+  if (patch.op === 'imported') {
+    if (window.location.pathname === '/settings.html')
+      window.close()
+    else
+      route('/')
+    return
+  }
   if (patch.op === 'error') {
     if (patch.follow) {
       if (confirm(`${patch.message}\n\nAdd this follow anyway? (In case it might be down for the moment.)`)) {
@@ -104,10 +111,6 @@ export const importFrom = e => {
     r.onload = function (o) {
       let contents = o.target.result, format = e.target.name
       local.command('importFrom', { format, contents })
-      if (window.location.pathname === '/settings.html')
-        window.close()
-      else
-        route('/')
     }
     r.readAsText(f)
   }
