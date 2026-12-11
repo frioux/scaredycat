@@ -181,6 +181,18 @@ test('scrape: extracts a JSON Feed into normalized posts', async t => {
   t.is(out.posts[1].url, 'https://blog.example.com/2020/02/second')
 })
 
+test('scrape: a post date that cannot be read is left unset', async t => {
+  let scraper = social()
+  let tasks = { queue: [], vars: { url: 'https://blog.example.com/' } }
+  let feed = structuredClone(JSON_FEED)
+  feed.items[0].date_published = 'not a date'
+  let res = jsonResponse('https://blog.example.com/feed.json', feed)
+  let out = (await scraper.scrape(tasks, { id: 'jsonfeed' }, res)).out
+  t.is(out.posts.length, 2)
+  t.falsy(out.posts[0].publishedAt)
+  t.true(out.posts[1].publishedAt instanceof Date)
+})
+
 //
 // A rule-independent unit for the transform pipeline - pins the behavior of the
 // native-URL `url` transform alongside the other mods, without depending on the

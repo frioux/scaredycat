@@ -259,7 +259,8 @@ F.prototype.assign = function (options, additions, vars, mods, plainValue) {
               }
             }
           }
-          val = new Date(val)
+          let d = new Date(val)
+          val = isNaN(d) ? null : d
         } else if (trans === 'ago') {
           val = new Date(new Date() - val)
         } else if (trans === 'int') {
