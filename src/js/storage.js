@@ -33,6 +33,10 @@ const FETCH_SILENT = 2
 const POSTS_IN_MAIN_INDEX = 10
 const ACTIVITY_IN_MAIN_INDEX = 180
 
+// A feed file keeps at most this many posts, and the bodies of the newest few.
+const POSTS_IN_FEED_FILE = 2000
+const DETAILS_IN_FEED_FILE = 500
+
 const rules = require('../../defs/social.json')
 
 // Feeds that a fresh install starts out following.
@@ -436,6 +440,7 @@ module.exports = {
       if (feed.flags === 'COMPLETE') {
         meta.posts = posts
       }
+      let listed = new Set(feed.posts.map(item => item.url))
       delete feed.posts
 			delete feed.details
 
@@ -460,6 +465,20 @@ module.exports = {
 			feed.details = meta.details
       frago.sort(meta, feed.sortBy || this.settings['mode-updates'] || 'publishedAt',
         this.settings['mode-reposts'] !== 'hide', true)
+
+      //
+      // Keep the feed file from growing forever. Drop the oldest posts, but
+      // never one the feed still lists - it would only be added again, as a
+      // new post, on the next poll.
+      //
+      let byAge = meta.posts.concat().sort((a, b) => b.publishedAt - a.publishedAt)
+      let unlisted = byAge.filter(p => !listed.has(p.url))
+      let drop = new Set(unlisted.slice(
+        Math.max(POSTS_IN_FEED_FILE - (meta.posts.length - unlisted.length), 0)))
+      if (drop.size > 0)
+        meta.posts = meta.posts.filter(p => !drop.has(p))
+      for (let p of byAge.slice(DETAILS_IN_FEED_FILE))
+        delete meta.details[p.id]
     }
 
     feed.fresh = fresh

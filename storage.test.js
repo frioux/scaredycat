@@ -183,3 +183,36 @@ test('a readable import file is acknowledged and applied', async t => {
   t.is(s.updates.find(u => u.op === 'imported').op, 'imported')
   t.is(s.settings['mode-theme'], 'dark')
 })
+
+test('a feed file keeps its newest posts and bodies, and does not re-add what it trimmed', async t => {
+  let all = []
+  for (let n = 1; n <= 2100; n++)
+    all.push(post(n, `Post ${n}`, {html: `<p>body ${n}</p>`}))
+  let feeds = {'https://blog.example/feed': {title: 'Blog', posts: all}}
+  let s = make(feeds)
+  let follow = {url: 'https://blog.example/feed'}
+  await s.refresh(follow, 0)
+  let path = `/feeds/${follow.id}.json`
+  // Everything the feed lists is kept, however much that is.
+  t.is(s.files.get(path).posts.length, 2100)
+
+  // Once the feed lists only the newest posts, the oldest are trimmed.
+  feeds['https://blog.example/feed'].posts = all.slice(-5)
+  await s.refresh(follow, 0)
+  let meta = s.files.get(path)
+  t.is(meta.posts.length, 2000)
+  t.is(Object.keys(meta.details).length, 500)
+  t.is(meta.posts[0].title, 'Post 2100')
+  t.truthy(meta.details[meta.posts[0].id])
+  t.false(meta.posts.some(p => p.title === 'Post 1'))
+  t.true(meta.posts.some(p => p.title === 'Post 101'))
+
+  // A trimmed post that the feed lists again is a post like any other: it
+  // keeps its date and does not become the follow's latest.
+  feeds['https://blog.example/feed'].posts = all
+  await s.refresh(follow, 0)
+  meta = s.files.get(path)
+  t.is(meta.posts.length, 2100)
+  t.is(meta.posts[0].title, 'Post 2100')
+  t.is(meta.posts.find(p => p.title === 'Post 1').updatedAt.getTime(), all[0].publishedAt.getTime())
+})
