@@ -137,9 +137,9 @@ class MockStorage {
         setTimeout(() => this.clientFn({all: FOLLOWS, settings: {}, started: true}), 200)
         break
       case 'loadPosts': {
-        let follow = FOLLOWS[data]
+        let follow = FOLLOWS[data.id]
         if (follow)
-          this.clientFn({op: 'load', id: data, meta: {...follow, details: DETAILS(follow)}})
+          this.clientFn({op: 'load', id: data.id, meta: {...follow, details: DETAILS(follow)}})
         break
       }
       case 'changeSetting': {

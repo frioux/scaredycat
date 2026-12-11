@@ -538,7 +538,9 @@ const ListFollow = ({ match }) => {
       <div class="edge" onmousedown={DragEdge} />
       <div class="contents">
       {focus.posts.slice(focusLimit, focusLimit + 20).map(post => {
-        let detail = focus.details[post.id]
+        // Old posts may have lost their bodies - show what the list has.
+        let detail = focus.details[post.id] ||
+          {title: post.title, url: post.url, publishedAt: post.publishedAt}
         if (detail) {
           return <div id={`post-${post.id}`} class="post">
             {detail.title && <h4><a href={safeHref(detail.url)} target="_blank">{detail.title}</a>
@@ -567,10 +569,11 @@ const ListFollow = ({ match }) => {
 const ViewFollowById = ({ match, location }) => {
   let follows = store.value
   useLayoutEffect(() => {
-    loadPosts(match.params.id)
+    let from = Number(match.params.limit || 0)
+    loadPosts(match.params.id, from, from + 20)
     let contents = document.querySelector('#pane .contents')
     if (contents) contents.scrollTop = 0
-  }, [match.params.id])
+  }, [match.params.id, match.params.limit])
 
   if (follows.focus) {
     let tag = follows.focus.tags && follows.focus.tags[0]

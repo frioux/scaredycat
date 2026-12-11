@@ -953,7 +953,11 @@ module.exports = {
     this.notifyFollow(follow, true)
   },
 
-  async loadPosts(id, sender) {
+  //
+  // Send a follow's posts to the page, with the bodies of just those from
+  // `from` up to `to` - that is all the pane shows at a time.
+  //
+  async loadPosts({id, from, to}, sender) {
     let path = `/feeds/${id}.json`
     let meta = await this.readFile(path).catch(() => null)
     if (!meta || typeof(meta.details) === 'undefined') {
@@ -963,8 +967,14 @@ module.exports = {
         meta = await this.readFile(path).catch(() => meta)
       }
     }
-    if (meta)
-      this.update({op: 'load', id, meta}, sender)
+    if (meta) {
+      let details = {}
+      for (let post of meta.posts.slice(from, to)) {
+        if (post.id in meta.details)
+          details[post.id] = meta.details[post.id]
+      }
+      this.update({op: 'load', id, meta: {...meta, details}}, sender)
+    }
   },
 
   findFeed(findId, findUrl) {

@@ -89,7 +89,7 @@ export async function init() {
 //
 // Actions - thin wrappers over the background `command` channel.
 //
-export const loadPosts = id => local.command('loadPosts', id)
+export const loadPosts = (id, from, to) => local.command('loadPosts', { id, from, to })
 export const changeSetting = s => local.command('changeSetting', s)
 export const subscribe = fc => local.command('subscribe', fc)
 export const exportTo = format => local.command('exportTo', { format })

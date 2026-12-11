@@ -89,14 +89,14 @@ test('loading posts refetches a feed file that has no details', async t => {
   let old = s.files.get(path)
   delete old.details
   s.updates = []
-  await s.loadPosts(follow.id, 1)
+  await s.loadPosts({id: follow.id, from: 0, to: 20}, 1)
   let load = s.updates.find(u => u.op === 'load')
   t.is(Object.keys(load.meta.details).length, 1)
 
   // A feed file that has gone missing is fetched again too.
   s.files.delete(path)
   s.updates = []
-  await s.loadPosts(follow.id, 1)
+  await s.loadPosts({id: follow.id, from: 0, to: 20}, 1)
   t.is(s.updates.find(u => u.op === 'load').meta.posts.length, 1)
 })
 
@@ -215,4 +215,21 @@ test('a feed file keeps its newest posts and bodies, and does not re-add what it
   t.is(meta.posts.length, 2100)
   t.is(meta.posts[0].title, 'Post 2100')
   t.is(meta.posts.find(p => p.title === 'Post 1').updatedAt.getTime(), all[0].publishedAt.getTime())
+})
+
+test('loading posts sends the bodies of the requested range only', async t => {
+  let posts = []
+  for (let n = 1; n <= 50; n++)
+    posts.push(post(n, `Post ${n}`, {html: `<p>body ${n}</p>`}))
+  let s = make({'https://blog.example/feed': {title: 'Blog', posts}})
+  let follow = {url: 'https://blog.example/feed'}
+  await s.refresh(follow, 0)
+
+  // Newest first: the second page of 20 starts at Post 30.
+  await s.loadPosts({id: follow.id, from: 20, to: 40}, 1)
+  let meta = s.updates.findLast(u => u.op === 'load').meta
+  t.is(meta.posts.length, 50)
+  t.is(Object.keys(meta.details).length, 20)
+  t.is(meta.details[meta.posts[20].id].title, 'Post 30')
+  t.is(meta.details[meta.posts[0].id], undefined)
 })
