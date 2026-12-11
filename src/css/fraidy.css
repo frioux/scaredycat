@@ -222,17 +222,6 @@ div.intro {
   }
 }
 
-#urgent p {
-  font-size: 1rem;
-  font-weight: bold;
-  display: inline;
-
-  a {
-    color: #F60;
-    text-decoration: underline;
-  }
-}
-
 #notice {
   text-align: center;
   width: 30vw;

@@ -213,7 +213,7 @@ test('messages: discovery stores feeds and navigates to picker', t => {
 })
 
 test('messages: interactive ops pass through untouched', t => {
-  for (let op of ['error', 'exported', 'autoUpdate']) {
+  for (let op of ['error', 'exported']) {
     let state = { started: true }
     let out = reduce(state, { op })
     t.true(out.passthrough)

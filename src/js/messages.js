@@ -4,12 +4,12 @@
 // Pure reducer for messages arriving from the background process. Given the
 // current follows state and a message, it returns the next state and an
 // optional navigation target. Interactive / side-effecting messages
-// (`exported`, `autoUpdate`, `error`) are flagged `passthrough` and handled by
+// (`exported`, `error`) are flagged `passthrough` and handled by
 // the caller (store.js). Framework-free, so it can be unit-tested directly.
 //
 const { applyOperation } = require('fast-json-patch')
 
-const PASSTHROUGH = { exported: true, autoUpdate: true, error: true }
+const PASSTHROUGH = { exported: true, error: true }
 
 function reduce(state, patch) {
   if (patch.op === 'load')

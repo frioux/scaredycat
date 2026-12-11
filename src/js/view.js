@@ -644,7 +644,7 @@ export const App = () => {
   //
   // Report progress on follows that are currently updating.
   //
-  let upd = follows.updating || {}, urgent = follows.urgent
+  let upd = follows.updating || {}
   let updDone = 0, updTotal = 0, note = null, last = new Date()
   for (let id in upd) {
     let f = upd[id]
@@ -678,9 +678,7 @@ export const App = () => {
               <li id="notice">
                 <div class="progress"><div style={`width: ${Math.round((updDone / updTotal) * 100)}%`}></div></div>
                 <p>{note}</p>
-              </li> :
-              (urgent && <li id="urgent"><p><a href="#" onclick={e => {
-                e.preventDefault(); urgent.approve()}}>{urgent.note}</a></p></li>)}
+              </li> : null}
             <li><Link to={addLink} class="orange" title="Add a Follow"><img src={new URL('../images/add.svg', import.meta.url)} width="16" /></Link></li>
             <li><Link to="/settings" title="Settings"><img src={new URL('../images/gear.svg', import.meta.url)} width="16" /></Link></li>
           </ul>}

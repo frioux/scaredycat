@@ -20,10 +20,6 @@ export const store = signal({ all: {}, started: false, settings: {}, updating: {
 
 let local = null
 
-function merge(partial) {
-  store.value = { ...store.value, ...partial }
-}
-
 //
 // Receive an update from the background process. Interactive/side-effecting
 // messages are handled here; the rest are pure state transitions delegated to
@@ -38,14 +34,6 @@ function update(patch) {
     document.body.appendChild(link)
     link.click()
     document.body.removeChild(link)
-    return
-  }
-  if (patch.op === 'autoUpdate') {
-    merge({ urgent: { note: `Update to version ${patch.version}`,
-      approve: () => {
-        local.command('autoUpdateApproved')
-        merge({ urgent: null })
-      } } })
     return
   }
   if (patch.op === 'imported') {
