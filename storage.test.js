@@ -150,3 +150,13 @@ test('HTML export lists follows alphabetically', async t => {
   t.true(contents.indexOf('apple') < contents.indexOf('banana'))
   t.true(contents.indexOf('banana') < contents.indexOf('cherry'))
 })
+
+test('choosing a theme sets it, and choosing it again clears it', async t => {
+  let s = make()
+  await s.changeSetting({name: 'mode-theme', value: 'dark'})
+  t.is(s.settings['mode-theme'], 'dark')
+  await s.changeSetting({name: 'mode-theme', value: 'light'})
+  t.is(s.settings['mode-theme'], 'light')
+  await s.changeSetting({name: 'mode-theme', value: 'light'})
+  t.is(s.settings['mode-theme'], null)
+})

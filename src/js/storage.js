@@ -1025,7 +1025,7 @@ module.exports = {
   async changeSetting(s) {
     let val = this.settings[s.name]
     if (s.name.startsWith('mode-')) {
-      val = val ? null : s.value
+      val = val === s.value ? null : s.value
     } else {
       val = s.value
     }
