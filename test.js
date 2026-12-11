@@ -101,6 +101,18 @@ test('separation gives up on errors that moving an item cannot fix', async t => 
     {message: /QUOTA_BYTES_PER_ITEM/})
 })
 
+test('separation moves an item past a missing part', async t => {
+  let half = 'x'.repeat(PART_SIZE / 2)
+  let sync = {
+    follows: {a: {u: half}, b: {u: half}, c: {u: 'c'}},
+    index: {a: 0, b: 0, c: 2}
+  }
+  let saved = {}
+  await frago.separate(sync, 'follows', null, (k, v) => { saved[k] = save(k, v) && v })
+  t.deepEqual(Object.keys(saved).sort(), ['follows/0', 'follows/1', 'follows/2'])
+  t.deepEqual(Object.keys(saved['follows/1']), ['b'])
+})
+
 //
 // Utility function tests
 //

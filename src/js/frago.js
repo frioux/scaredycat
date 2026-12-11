@@ -136,11 +136,10 @@ module.exports = {
           let id = keys.pop()
 					let maxk = `${subkey}/${i + 1}`
           delete synced[k][id]
-          if (i === maxIndex) {
+          if (i === maxIndex)
             maxIndex++
-            if (!(maxk in synced))
-              synced[maxk] = {}
-          }
+          if (!(maxk in synced))
+            synced[maxk] = {}
           if (!parts.includes(i + 1))
 						parts.push(i + 1)
           items.index[id] = i + 1
