@@ -479,7 +479,7 @@ const ListFollow = ({ match }) => {
             onclick={e => {
               // A click anywhere on the row's background toggles the post list.
               // Links (post titles, favicon, title, etc.) navigate as usual.
-              if (follow.fetchesContent || e.target.closest('a, button, input, video, audio'))
+              if (e.target.closest('a, button, input, video, audio'))
                 return
               let extra = e.target.closest('li.follow').querySelector('.extra')
               if (extra) extra.classList.toggle('trunc')

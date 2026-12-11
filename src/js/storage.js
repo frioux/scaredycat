@@ -107,7 +107,7 @@ module.exports = {
   },
 
   async setup(msg, sender) {
-    let obj = {started: true, updating: {}, baseHref: this.baseHref, all: {}, settings: {}}
+    let obj = {started: true, updating: {}, all: {}, settings: {}}
     if (this.started) {
       this.update(Object.assign(obj, {all: this.all, settings: this.settings}), sender)
       return
@@ -761,7 +761,7 @@ module.exports = {
     }
     this.follows[follow.id] = {url: follow.originalUrl || follow.feed,
       importance: follow.importance, title: follow.title, tags: follow.tags,
-      fetchesContent: follow.fetchesContent, editedAt: follow.editedAt}
+      editedAt: follow.editedAt}
   },
 
   //

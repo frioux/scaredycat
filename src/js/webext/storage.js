@@ -26,8 +26,6 @@ class WebextStorage {
   constructor(id) {
     this.id = id
     this.dom = parseDom
-    this.baseHref = browser.runtime.getURL ?
-      browser.runtime.getURL('/').slice(0, -1) : ''
     this.xpath = xpathDom
   }
 
