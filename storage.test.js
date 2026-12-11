@@ -233,3 +233,53 @@ test('loading posts sends the bodies of the requested range only', async t => {
   t.is(meta.details[meta.posts[20].id].title, 'Post 30')
   t.is(meta.details[meta.posts[0].id], undefined)
 })
+
+test('scrape: new, edited, backdated and no longer listed posts', async t => {
+  let url = 'https://blog.example/feed'
+  let feeds = {[url]: {title: 'Blog', posts: [
+    post(1, 'One', {html: '<p>one</p>'}), post(2, 'Two', {html: '<p>two</p>'}),
+    post(3, 'Three', {html: '<p>three</p>'})]}}
+  let s = make(feeds)
+  let meta = {url, feed: url, posts: [], details: {}}
+  let titles = () => Object.fromEntries(meta.posts.map(p => [p.url.slice(-1), p.title]))
+  let at = n => post(n).publishedAt.getTime()
+  let by = n => meta.posts.find(p => p.url.endsWith(`/${n}`))
+
+  await s.scrape(meta, 0)
+  t.deepEqual(titles(), {1: 'One', 2: 'Two', 3: 'Three'})
+  t.is(meta.posts[0].title, 'Three')
+
+  // Post 2 is renamed with the same date, post 1 comes back with a later date
+  // (an edit: it keeps its date and gains an update time), post 3 comes back
+  // with an earlier date (it is backdated and otherwise left alone), and a
+  // fourth is new.
+  feeds[url].posts = [
+    post(1, 'One, edited', {publishedAt: post(10).publishedAt, html: '<p>one!</p>'}),
+    post(2, 'Two, renamed', {html: '<p>two!</p>'}),
+    post(3, 'Three, again', {publishedAt: post(0).publishedAt, html: '<p>three!</p>'}),
+    post(4, 'Four', {html: '<p>four</p>'})]
+  await s.scrape(meta, 0)
+  t.deepEqual(titles(), {1: 'One, edited', 2: 'Two, renamed', 3: 'Three', 4: 'Four'})
+  t.is(by(1).publishedAt.getTime(), at(1))
+  t.is(by(1).updatedAt.getTime(), at(10))
+  t.is(by(2).publishedAt.getTime(), at(2))
+  t.is(by(3).publishedAt.getTime(), at(0))
+  t.is(meta.details[by(2).id].html, 'two!')
+  t.is(meta.details[by(3).id].html, 'three')
+
+  // A local post that is newer than the oldest one in the feed, but which the
+  // feed does not list, has been removed - one older than that is kept.
+  meta.posts.push({id: 'gone', url: 'https://blog.example/9', title: 'Gone',
+    publishedAt: post(9).publishedAt, updatedAt: post(9).publishedAt})
+  meta.posts.push({id: 'old', url: 'https://blog.example/8', title: 'Old',
+    publishedAt: post(-5).publishedAt, updatedAt: post(-5).publishedAt})
+  await s.scrape(meta, 0)
+  t.false(meta.posts.some(p => p.id === 'gone'))
+  t.true(meta.posts.some(p => p.id === 'old'))
+
+  // When every post has the same title, they are listed by their text.
+  feeds[url].posts = [post(1, 'Status', {text: 'first'}), post(2, 'Status', {text: 'second'})]
+  await s.scrape(meta, 0)
+  t.is(by(1).title, 'first')
+  t.is(by(2).title, 'second')
+})
